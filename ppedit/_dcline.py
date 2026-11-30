@@ -1,7 +1,7 @@
 """DC line model for the PYPOWER solver (private)
 
 `add_dclines(ppc)` registers PYPOWER `userfcn` callbacks that model the
-rows of `ppc["dcline"]` as in `pypower.toggle_dcline`: each in-service DC
+rows of `ppc["dcline"]` as in PYPOWER's `toggle_dcline`: each in-service DC
 line becomes a pair of dummy generators, one taking the flow out of the
 "from" bus and one injecting it at the "to" bus, linked in OPF by the loss
 constraint `PT = PF - (LOSS0 + LOSS1 * PF)`. Both terminal buses become PV
@@ -9,10 +9,12 @@ constraint `PT = PF - (LOSS0 + LOSS1 * PF)`. Both terminal buses become PV
 `VF` and `VT` and supplies reactive power within `QMINF..QMAXF` and
 `QMINT..QMAXT` (enforced by OPF only, as for generators).
 
-This is a reimplementation rather than a call to `toggle_dcline`, which
-fails with current numpy (float array indices) and mishandles
+This is a reimplementation rather than a call to PYPOWER's `toggle_dcline`,
+which fails with current numpy (float array indices) and mishandles
 `dclinecost`, out-of-service lines in OPF results, and `gencost` with
-reactive power cost rows.
+reactive power cost rows. pypower8 has no `toggle_dcline` or `add_userfcn`,
+so the OPF loss constraint (`_formulation`) and the callback registration
+(`_add_userfcn`) are ported here from PYPOWER 5.1.
 
 After the solve, `results["dcline"]` holds every row of the input
 `dcline` (external bus numbers) with `PF`, `PT`, `QF`, `QT`, `VF` and `VT`
@@ -22,19 +24,18 @@ the OPF multipliers (`MU_PMIN` .. `MU_QMAXT`, zero for power flow).
 References
 ----------
 
-  - `pypower.toggle_dcline` and `pypower.idx_dcline`
+  - PYPOWER 5.1 `toggle_dcline` and `idx_dcline`
   - R. D. Zimmerman, C. E. Murillo-Sanchez, MATPOWER User's Manual, section
     "DC Transmission Lines"
 """
 
 import numpy as np
+from scipy.sparse import hstack, csr_matrix, diags, identity
 
-from pypower.add_userfcn import add_userfcn # pylint: disable=no-name-in-module
-from pypower.toggle_dcline import userfcn_dcline_formulation # pylint: disable=no-name-in-module
-from pypower.idx_bus import BUS_TYPE, REF, PV # pylint: disable=no-name-in-module
-from pypower.idx_gen import GEN_BUS, PG, QG, QMAX, QMIN, VG, MBASE, \
+from pypower8.idx_bus import BUS_TYPE, REF, PV # pylint: disable=no-name-in-module
+from pypower8.idx_gen import GEN_BUS, PG, QG, QMAX, QMIN, VG, MBASE, \
     GEN_STATUS, PMAX, PMIN, MU_PMAX, MU_PMIN, MU_QMAX, MU_QMIN # pylint: disable=no-name-in-module
-from pypower.idx_cost import MODEL, NCOST, POLYNOMIAL # pylint: disable=no-name-in-module
+from pypower8.idx_cost import MODEL, NCOST, POLYNOMIAL # pylint: disable=no-name-in-module
 
 (F_BUS,T_BUS,BR_STATUS,PF,PT,QF,QT,VF,VT,PMIN_DC,PMAX_DC,QMINF,QMAXF,QMINT,
     QMAXT,LOSS0,LOSS1,MU_PMIN_DC,MU_PMAX_DC,MU_QMINF,MU_QMAXF,MU_QMINT,MU_QMAXT) = range(23)
@@ -42,11 +43,34 @@ from pypower.idx_cost import MODEL, NCOST, POLYNOMIAL # pylint: disable=no-name-
 NCOL = 23
 """Columns of a solved `dcline` matrix (17 input columns and 6 multipliers)"""
 
+def _add_userfcn(ppc:dict,stage:str,fcn) -> dict:
+    """Append `fcn` to the `stage` callbacks of `ppc["userfcn"]` (PYPOWER's `add_userfcn`)"""
+    ppc.setdefault("userfcn",{}).setdefault(stage,[]).append({"fcn":fcn})
+    return ppc
+
+def _formulation(om,args): # pylint: disable=unused-argument
+    """OPF 'formulation' callback: the loss constraint of each in-service DC line
+
+    With dummy generator injections `Pgf = -PF` and `Pgt = PT`, the loss
+    relation `PT = PF - (LOSS0 + LOSS1 * PF)` becomes
+    `(1 - LOSS1) * Pgf + Pgt = -LOSS0` (as in PYPOWER's
+    `userfcn_dcline_formulation`). `ppc["dcline"]` holds only in-service
+    lines here, and the dummy generators are the last `2 * ndc` gens.
+    """
+    ppc = om.get_ppc()
+    dc = ppc["dcline"]
+    ndc = dc.shape[0]
+    ng = ppc["gen"].shape[0] - 2 * ndc
+    nl0 = -dc[:,LOSS0] / ppc["baseMVA"]
+    a_dc = hstack([csr_matrix((ndc,ng)),diags(1 - dc[:,LOSS1],0,shape=(ndc,ndc)),
+        identity(ndc)],format="csr")
+    return om.add_constraints("dcline",a_dc,nl0,nl0,["Pg"])
+
 def add_dclines(ppc:dict) -> dict:
     """Register the DC line callbacks on a `ppc` dict that has a `dcline` matrix"""
-    ppc = add_userfcn(ppc,"ext2int",_ext2int)
-    ppc = add_userfcn(ppc,"formulation",userfcn_dcline_formulation)
-    ppc = add_userfcn(ppc,"int2ext",_int2ext)
+    ppc = _add_userfcn(ppc,"ext2int",_ext2int)
+    ppc = _add_userfcn(ppc,"formulation",_formulation)
+    ppc = _add_userfcn(ppc,"int2ext",_int2ext)
     return ppc
 
 def flip_cost(row:np.ndarray) -> np.ndarray:

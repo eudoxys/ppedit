@@ -40,7 +40,8 @@ or use the GLM in a GridLAB-D model (`#include "case14.glm"`).
     file, are not carried into the GLM.
   - "OPF converges" is "no" for the cases with piecewise-linear or reactive
     power costs (`case9Q`, `case30Q`, `case30pwl`): PYPOWER's own OPF fails
-    on them with current numpy. `case9target` is a target case for
+    on them with current numpy (as of the import below; ppedit now solves
+    with pypower8, whose AC OPF solves them). `case9target` is a target case for
     PYPOWER's continuation power flow, and its base case does not converge.
 
 ## Cases

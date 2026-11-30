@@ -1,6 +1,7 @@
 """Tests for `ppedit.case` (fast, no network)"""
 
 import math
+import sys
 import os
 
 import pytest
@@ -200,6 +201,15 @@ def test_solve_pf_and_opf():
     opf = case.solve("opf")
     assert opf["success"] and opf["objective"] > 0
 
+@pytest.mark.parametrize("algorithm",["NR-SC","NR-SH","NR-IP","NR-IC","NR-IH","ZG"])
+def test_solve_pf_matpower8(algorithm):
+    """The MATPOWER 8.1 PF algorithms of pypower8 reach the NR solution of case14"""
+    case = Case.builtin("case14")
+    ref,res = case.solve("pf","NR"),case.solve("pf",algorithm)
+    assert res["success"] and res["solver"] == PF_SOLVERS[algorithm][0]
+    for a,b in zip(res["bus"],ref["bus"]):
+        assert (a["Vm"],a["Va"]) == pytest.approx((b["Vm"],b["Va"]),abs=1e-6)
+
 def test_solve_algorithms():
     """Every PF algorithm and installed OPF solver runs case9; DC OPF has no losses"""
     case = Case.builtin("case9")
@@ -322,13 +332,13 @@ def test_solve_messages_not_converged():
 def test_solve_messages_failure(monkeypatch):
     """A solver exception is an error message; Python warnings are listed once each"""
     import warnings # pylint: disable=import-outside-toplevel
-    import pypower.api # pylint: disable=import-outside-toplevel
+    import pypower8.runpf # pylint: disable=import-outside-toplevel
     def broken(*_):
         for _ in range(3):
             warnings.warn("divide by zero",RuntimeWarning)
         warnings.warn("old API",DeprecationWarning)
         raise RuntimeError("solver blew up")
-    monkeypatch.setattr(pypower.api,"runpf",broken)
+    monkeypatch.setattr(sys.modules["pypower8.runpf"],"runpf",broken)
     res = Case.builtin("case9").solve("pf")
     assert not res["success"]
     assert res["messages"] == [

@@ -32,7 +32,7 @@ Update this file in the same PR that adds, moves, or deletes a file.
 - Change the UI: `ppedit/static/{index.html,style.css,app.js}`
 - Change geodata handling or map layers: `Case.load_geodata`/`_geo_*` helpers in `ppedit/case.py`; `geoLayout`/`renderMap` in `ppedit/static/app.js`; `ppedit/_test/test_geodata.py`
 - Add a CLI command or option: `ppedit/cli.py`, `ppedit/__init__.py` Syntax section, `README.md`
-- Refresh the PYPOWER example cases: `python3 examples/import_pypower_cases.py` (after upgrading `pypower`)
+- Refresh the PYPOWER example cases: `python3 examples/import_pypower_cases.py` (needs PyPI `pypower`, which is no longer a dependency: `pip install pypower`)
 - Change the Agent tab sessions (tools, data sources, models, API key): `ppedit/claude.py`; `/api/claude*` routes in `ppedit/server.py`; claude section and `renderAgentSettings` of `ppedit/static/app.js`; `ppedit/_test/test_claude.py`
 - Change a design decision or resolve an open question: `DESIGN.md` (never renumber decisions)
 - Release: `pyproject.toml` version; see the eudoxys-package skill checklist
@@ -48,7 +48,7 @@ Update this file in the same PR that adds, moves, or deletes a file.
 | `ppedit/_cvxopf.py` | cvxopf OPF backend for `Case.solve` (`CVXOPF-*` solvers): case in, `runopf`-layout results out | private; optional dependency; tested by `_test/test_cvxopf.py` (skipped without cvxopf) |
 | `ppedit/_solveproc.py` | runs a `CVXOPF-*` solve in a child process with progress reports and stop (`SolveJob`, `run`) | private; tested by `_test/test_solveproc.py` |
 | `ppedit/_tableio.py` | table and time series data import/export with pandas (`read_rows`, `dump_rows`, `read_series`, `dump_series`, `table_formats`) | private; tested by `_test/test_tableio.py` |
-| `ppedit/_dcline.py` | DC line model for the PYPOWER solver (`userfcn` callbacks, as `pypower.toggle_dcline`) | private; tested by `_test/test_dcline.py` |
+| `ppedit/_dcline.py` | DC line model for the PYPOWER solver (`userfcn` callbacks, as PYPOWER's `toggle_dcline`) | private; tested by `_test/test_dcline.py` |
 | `ppedit/claude.py` | `Sessions`: Claude API conversations with tools that edit the case and read its series, results and issues; web and local data sources | tested by `_test/test_claude.py` with a fake client |
 | `ppedit/_branding.py` | `APP_NAME` and `APP_MARK`: the editor name the browser page shows (default `ppedit`, issue #135) | small; edit to rename the page |
 | `ppedit/server.py` | `create_app()`, `Editor` (undo/redo), JSON API, `about()` package metadata | tested by `_test/test_server.py` |

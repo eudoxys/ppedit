@@ -13,7 +13,9 @@ Run from the repository root:
 
     python3 examples/import_pypower_cases.py
 
-Re-run after upgrading `pypower` and commit the result.
+Re-run after upgrading `pypower` and commit the result. ppedit solves with
+`pypower8` (DESIGN decision #68); this script needs the PyPI `pypower`
+package, installed separately (`pip install pypower`).
 """
 
 import datetime

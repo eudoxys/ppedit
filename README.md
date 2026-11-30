@@ -240,8 +240,11 @@ In the editor:
     follows it again. While a `CVXOPF-*`
     solve runs, the busy label (at the right end of the tab bar) shows its phase or IPOPT iteration and
     infeasibility, and a **Stop** button ends it (the case is unchanged).
-    Run PF lists the PYPOWER power flow algorithms
-    (Newton, fast-decoupled XB and BX, Gauss-Seidel). Run OPF lists the
+    Run PF lists the power flow algorithms of pypower8: Newton (power
+    balance, polar voltages), the MATPOWER 8.1 Newton variants (power or
+    current balance with cartesian or hybrid voltages, and current balance
+    with polar voltages), fast-decoupled XB and BX, Gauss-Seidel, and
+    implicit Z-bus Gauss. Run OPF lists the
     OPF solvers that are installed: AC OPF with PIPS (interior point or
     step-controlled) and IPOPT (needs `pyipopt`), and DC OPF with PIPS,
     IPOPT, CPLEX (`cplex`), MOSEK (`pymosek`) or Gurobi (`gurobipy`), and,
@@ -367,8 +370,8 @@ In the editor:
     whose first line is the key.
   - Undo/redo (Ctrl+Z, Ctrl+Shift+Z) covers every edit; Ctrl+S saves.
 
-DC lines follow the PYPOWER `dcline` format (`pypower.idx_dcline`) and are
-solved as in `pypower.toggle_dcline`: each line is a pair of generators at
+DC lines follow the PYPOWER `dcline` format (PYPOWER's `idx_dcline`) and are
+solved as in PYPOWER's `toggle_dcline`: each line is a pair of generators at
 its terminal buses, which become PV buses held at the line's `Vf` and `Vt`.
 Power flow keeps the line's `Pf` and applies its losses (`loss0 +
 loss1*Pf`); OPF dispatches `Pf` within `Pmin`..`Pmax` at the `dclinecost`
@@ -389,7 +392,7 @@ Results tab then shows each step's charge, discharge and stored energy.
 GLM files store it as `pp_storage` objects (a runtime class).
 
 Areas follow the PYPOWER `areas` format (`area`, `price_ref_bus`; see
-`pypower.caseformat`) and list the areas named by the bus `area` column.
+`pypower8.caseformat`) and list the areas named by the bus `area` column.
 Each area may also have a `name` (free text, e.g. a balancing authority
 code), shown in the diagram, tooltips and Results; the area number stays
 the key that matches the bus `area` column. Names are saved outside the

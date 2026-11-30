@@ -2,5 +2,6 @@
 flask
 numpy
 scipy
-pypower
 pandas
+# Eudoxys packages
+pypower8 @ git+https://github.com/eudoxys/pypower8

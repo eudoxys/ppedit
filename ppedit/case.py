@@ -19,13 +19,13 @@ for each 3-winding transformer) and two-terminal DC lines are converted as
 MATPOWER's `psse2mpc` does; `Case.notes` lists what was not converted
 (see `ppedit._psse`). Save the case as `.py`, `.json` or `.glm`.
 
-DC lines (`dcline`, columns as in `pypower.idx_dcline`) connect two buses
+DC lines (`dcline`, columns as in PYPOWER's `idx_dcline`) connect two buses
 with a controlled real power flow `Pf` and linear losses `loss0 +
 loss1*Pf`; optional `dclinecost` rows (one per DC line, in the `gencost`
 format) price the flow `Pf` for OPF. `Case.solve` models them as in
-`pypower.toggle_dcline`.
+PYPOWER's `toggle_dcline`.
 
-Areas (`areas`, columns as in `pypower.caseformat`) list the control areas
+Areas (`areas`, columns as in `pypower8.caseformat`) list the control areas
 named by the bus `area` column, each with a price reference bus
 (`price_ref_bus`) and an optional `name` (free text, e.g. a balancing
 authority code). The area number stays the key that matches the bus `area`
@@ -148,7 +148,7 @@ Caveats
 References
 ----------
 
-  - PYPOWER case format: `pypower.caseformat`
+  - PYPOWER case format: `pypower8.caseformat`
   - Arras Energy `module pypower`: https://github.com/arras-energy/gridlabd/tree/master/module/pypower
   - PSS/E RAW conversion: MATPOWER `psse2mpc`, https://matpower.org
 """
@@ -393,11 +393,20 @@ INPUT_FORMATS = {**FORMATS,".raw":"raw"}
 
 PF_SOLVERS = {
     "NR":("Newton",1),
+    "NR-SC":("Newton: power balance, cartesian voltage","NR-SC"),
+    "NR-SH":("Newton: power balance, hybrid voltage","NR-SH"),
+    "NR-IP":("Newton: current balance, polar voltage","NR-IP"),
+    "NR-IC":("Newton: current balance, cartesian voltage","NR-IC"),
+    "NR-IH":("Newton: current balance, hybrid voltage","NR-IH"),
     "FDXB":("Fast-decoupled XB",2),
     "FDBX":("Fast-decoupled BX",3),
     "GS":("Gauss-Seidel",4),
+    "ZG":("Implicit Z-bus Gauss","ZG"),
 }
-"""Power flow algorithms: `algorithm: (label, PYPOWER PF_ALG)`"""
+"""Power flow algorithms: `algorithm: (label, pypower8 PF_ALG)`. `NR` is
+Newton's method with power balance and polar voltages (MATPOWER 8.1
+`NR-SP`); the other `NR-*` formulations and `ZG` are MATPOWER 8.1
+algorithms that PYPOWER 5.1 lacks (decision #68)."""
 
 OPF_SOLVERS = {
     "PIPS":("AC: PIPS interior point",False,560,None),
@@ -695,11 +704,11 @@ class Case:
 
     @classmethod
     def builtin(cls,name:str) -> "Case":
-        """Load a case shipped with the `pypower` package (e.g. `case14`)"""
+        """Load a case shipped with the `pypower8` package (e.g. `case14`)"""
         if name not in builtin_cases():
-            raise CaseError(f"'{name}' is not a pypower built-in case")
-        import pypower # pylint: disable=import-outside-toplevel
-        path = os.path.join(os.path.dirname(pypower.__file__),f"{name}.py")
+            raise CaseError(f"'{name}' is not a pypower8 built-in case")
+        import pypower8 # pylint: disable=import-outside-toplevel
+        path = os.path.join(os.path.dirname(pypower8.__file__),f"{name}.py")
         return cls.load(path)
 
     @classmethod
@@ -2311,7 +2320,8 @@ def {name}():
           - `kind`: `pf` or `opf` (OPF needs `gencost`)
 
           - `algorithm`: for `pf`, a key of `PF_SOLVERS` (`NR`, the
-            default, `FDXB`, `FDBX`, or `GS`); for `opf`, a key of
+            default, `NR-SC`, `NR-SH`, `NR-IP`, `NR-IC`, `NR-IH`, `FDXB`,
+            `FDBX`, `GS`, or `ZG`); for `opf`, a key of
             `OPF_SOLVERS` (`PIPS`, the default, `PIPS-SC`, `IPOPT`, or a
             DC OPF solver `DC-PIPS`, `DC-PIPS-SC`, `DC-IPOPT`, `DC-CPLEX`,
             `DC-MOSEK`, `DC-GUROBI`; or a cvxopf formulation `CVXOPF-AC`,
@@ -2406,7 +2416,7 @@ def {name}():
 
         Buses with no in-service branch are solved as isolated (type NONE)
         without changing the case; `log` names them. DC lines are modeled
-        as in `pypower.toggle_dcline`: each in-service line is a pair of
+        as in PYPOWER's `toggle_dcline`: each in-service line is a pair of
         generators at its terminal buses, which become PV buses held at
         `Vf` and `Vt`; power flow keeps `Pf` and sets `Pt = Pf - (loss0 +
         loss1*Pf)`, and OPF dispatches `Pf` within `Pmin..Pmax` at the
@@ -2451,7 +2461,9 @@ def {name}():
         if errors:
             raise CaseError(f"case has {len(errors)} error(s); first: "
                 f"{errors[0]['table']}: {errors[0]['message']}")
-        from pypower.api import runpf, runopf, ppoption # pylint: disable=import-outside-toplevel,no-name-in-module
+        from pypower8.runpf import runpf # pylint: disable=import-outside-toplevel
+        from pypower8.runopf import runopf # pylint: disable=import-outside-toplevel
+        from pypower8.ppoption import ppoption # pylint: disable=import-outside-toplevel
         if kind not in ("pf","opf"):
             raise CaseError("kind must be 'pf' or 'opf'")
         algs = PF_SOLVERS if kind == "pf" else OPF_SOLVERS
@@ -2602,9 +2614,9 @@ def {name}():
     def _solution(self,res,kind,cvx,info,opt,log,dead) -> dict:
         """Result rows of one solver result `res` (see `solve`), with the
         solver report written to `log`; `dead`: unsolved bus numbers"""
-        from pypower.api import ppoption # pylint: disable=import-outside-toplevel,no-name-in-module
+        from pypower8.ppoption import ppoption # pylint: disable=import-outside-toplevel
         try:
-            from pypower.printpf import printpf # pylint: disable=import-outside-toplevel
+            from pypower8.printpf import printpf # pylint: disable=import-outside-toplevel
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 if cvx: # no multipliers: report as a power flow, objective first
@@ -2768,7 +2780,7 @@ def solvers() -> dict:
     -------
 
         >>> [x["algorithm"] for x in solvers()["pf"]]
-        ['NR', 'FDXB', 'FDBX', 'GS']
+        ['NR', 'NR-SC', 'NR-SH', 'NR-IP', 'NR-IC', 'NR-IH', 'FDXB', 'FDBX', 'GS', 'ZG']
         >>> solvers()["opf"][0]
         {'algorithm': 'PIPS', 'label': 'AC: PIPS interior point', 'dc': False}
     """
@@ -2789,12 +2801,12 @@ def solvers() -> dict:
     }
 
 def builtin_cases() -> list[str]:
-    """Return the names of the cases shipped with the `pypower` package"""
+    """Return the names of the cases shipped with the `pypower8` package"""
     try:
-        import pypower # pylint: disable=import-outside-toplevel
+        import pypower8 # pylint: disable=import-outside-toplevel
     except ImportError:
         return []
-    folder = os.path.dirname(pypower.__file__)
+    folder = os.path.dirname(pypower8.__file__)
     skip = {"caseformat"}
     names = [os.path.splitext(x)[0] for x in os.listdir(folder)
         if re.fullmatch(r"case\w+\.py",x)]
