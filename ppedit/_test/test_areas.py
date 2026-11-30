@@ -179,11 +179,7 @@ def test_solve_isolated_bus():
 
 def test_solve_dcline_tie():
     """A DC line between areas is a tie; within an area its loss is the area's"""
-    import pypower # pylint: disable=import-outside-toplevel
-    path = os.path.join(os.path.dirname(pypower.__file__),"t","t_case9_dcline.py")
-    if not os.path.exists(path):
-        pytest.skip("pypower test case t_case9_dcline is not installed")
-    case = Case.load(path)
+    case = Case.load(os.path.join(os.path.dirname(__file__),"data","case9_dcline.py"))
     for n in range(4,9):
         case.set_value("bus",n,"area",2)
     for kind in ("pf","opf"):

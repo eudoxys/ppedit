@@ -213,8 +213,9 @@ What is not promised
     per-area results (`Case.solve`) are sums over the bus `area` column, and
     an area's price is the OPF `lam_P` at its price reference bus.
 
-  - DC lines are solved with ppedit's own implementation of the
-    `pypower.toggle_dcline` model (that function fails with current numpy).
+  - DC lines are solved with ppedit's own implementation of PYPOWER's
+    `toggle_dcline` model (that function fails with current numpy, and
+    pypower8 has none).
     As in PYPOWER, power flow does not enforce the DC line reactive power
     limits, and a DC line terminal bus becomes a PV bus held at the line's
     voltage setpoint (taking precedence over a generator's `Vg` at that
@@ -255,7 +256,7 @@ What is not promised
     without changing the case.
 
   - Run OPF offers only the OPF solvers whose Python module is installed
-    (`ppedit.case.solvers`); PIPS (AC and DC) ships with `pypower`, while
+    (`ppedit.case.solvers`); PIPS (AC and DC) ships with `pypower8`, while
     IPOPT, CPLEX, MOSEK and Gurobi are offered when their modules are
     present but are not tested by ppedit. A DC OPF solution has flat
     voltages, no reactive power and no losses; applying it copies those
@@ -307,7 +308,7 @@ What is not promised
 Data
 ----
 
-Columns follow `pypower.caseformat`; units are listed in `ppedit.case.COLUMNS`.
+Columns follow `pypower8.caseformat`; units are listed in `ppedit.case.COLUMNS`.
 
 ```mermaid
 flowchart LR

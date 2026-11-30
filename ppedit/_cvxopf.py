@@ -2,9 +2,9 @@
 
 `runopf(ppc,formulation,log)` solves a PYPOWER case (numpy arrays, isolated
 buses already set to type NONE) with one cvxopf network formulation and
-returns the solution in the layout of `pypower.runopf` results (`bus`
+returns the solution in the layout of `pypower8.runopf` results (`bus`
 with 17 columns, `gen` with 25, `branch` with 21, `dcline` with 19, plus
-`f`, `success`, `et`, `baseMVA`), so `Case.solve` and `pypower.printpf`
+`f`, `success`, `et`, `baseMVA`), so `Case.solve` and `pypower8.printpf`
 read it like a PYPOWER solution. Values cvxopf does not give are left as
 in the case (voltages of unsolved buses) or zero (multipliers, `lam_P`);
 `Case.solve` reports the multipliers and prices as unknown. `flows` is
@@ -624,7 +624,7 @@ def _step(res,t):
 def _step_cost(ppc,g,d,gkeep):
     """Generator and DC line cost ($/h) of one step's dispatch: `g` and `d`,
     the `runopf`-layout `gen` and `dcline` arrays"""
-    from pypower.totcost import totcost # pylint: disable=import-outside-toplevel
+    from pypower8.totcost import totcost # pylint: disable=import-outside-toplevel
     gen = ppc["gen"]
     on = gkeep & (gen[:,7] == 1)
     cost = float(np.sum(totcost(ppc["gencost"][:len(gen)][on],g[on,1]))) if on.any() else 0.0

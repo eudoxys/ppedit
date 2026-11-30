@@ -26,7 +26,7 @@ In scope:
 - the PYPOWER case tables `bus`, `gen`, `branch`, `gencost`, `dcline`,
   `dclinecost` and `areas`, and ppedit's `storage` table (decision #62), plus `baseMVA`, `version` and the case name;
 - bus locations (geodata) with auxiliary columns, for a map layout;
-- PF/OPF through the `pypower` package, with results shown on the diagram
+- PF/OPF through the `pypower8` package (decision #68), with results shown on the diagram
   and optionally copied back into the case;
 - sessions with the Anthropic Messages API that read and edit the case
   through the same checked, undoable edits as the browser.
@@ -68,7 +68,7 @@ commit messages from before that date use the old numbers.
 | 9 | Referential integrity: renumbering a bus renumbers its generators, branches, DC lines, area price reference and geodata; deleting a bus with connections (or that is a price reference bus) is refused unless `cascade=True`. |
 | 10 | Cost tables follow their parent row by row: `COST_TABLES = {"gencost":"gen","dclinecost":"dcline"}`; adding or deleting a generator (DC line) adds or deletes its cost row(s). Cost rows are `[model,startup,shutdown,ncost,costs]` with `costs` a comma-separated string, as in the GLM `costs` property. |
 | 11 | GLM DC lines use the positional mapping `Sfrom = Pf + j Pt`, `Sto = Qf + j Qt`, matching how GridLAB-D `pypower.cpp` passes them to PYPOWER and what `gridlabd convert -t pypower` writes, not the per-end meaning in the `dcline.cpp` property descriptions. Still open for review: issue #11. |
-| 12 | DC lines are solved by `ppedit/_dcline.py`, a reimplementation of the `pypower.toggle_dcline` model as `userfcn` callbacks, because `toggle_dcline` fails with current numpy and mishandles `dclinecost`, out-of-service lines and Q cost rows. Results are checked against `pypower/t/t_dcline.py`. |
+| 12 | DC lines are solved by `ppedit/_dcline.py`, a reimplementation of PYPOWER's `toggle_dcline` model as `userfcn` callbacks, because `toggle_dcline` fails with current numpy and mishandles `dclinecost`, out-of-service lines and Q cost rows. Results are checked against PYPOWER 5.1 `t/t_dcline.py`. Revised 2026-11-30 (#68): pypower8 has no `toggle_dcline` or `add_userfcn`, so the OPF loss constraint and the callback registration are ported into `_dcline.py`. |
 | 13 | Buses with no in-service branch are solved as isolated (type NONE) without changing the case; DC lines touching them are not solved. |
 | 14 | `areas` is not passed to the solver. Per-area results (`Case._area_summary`) are sums over the bus `area` column; an area's price is the OPF `lam_P` at its price reference bus. A case without `areas` gets default rows from the bus areas on load (`_default_areas`, `_price_ref`: REF bus, else most in-service capacity, else first bus). |
 | 15 | Areas have an optional free-text `name` (issue #93), the third `areas` column (kind `name`); the integer `area` stays the key into the bus `area` column, which must stay numeric for the solver arrays. Names are kept outside PYPOWER's two-column `areas` array: `to_ppc()` (and `.py`/`.json` output) writes `areanames`, one string per `areas` row, only when some area has a name, and loading reads it back (absent: empty names; wrong length: `CaseError`). GLM output drops names with the rows (#16). Per-area results carry `name`. |
@@ -124,6 +124,7 @@ commit messages from before that date use the old numbers.
 | 65 | Overlapping labels and diagram popups (2026-11-22, issue #139): after each render of the network (`renderNetwork`, `renderOneline`), `hideOverlaps` hides every data label (class `dl`: voltage, generation, load, flow, loading and column labels; a bus's data lines are one `text` element) whose box overlaps another label or a bus symbol. Bus numbers and one-line names (`dl-fixed`) and classic/simple bus symbols (`dl-body`) are never hidden and count as obstacles; a bus's own symbol does not hide its labels. Both labels of an overlapping pair are hidden (nothing is moved, so #29 still holds); boxes are the rotated text boxes in screen pixels inset by `OVERLAP_INSET` = 1 px, tested on a 64 px grid then by separating axes. Lines and map layers are not obstacles. Hovering a bus or branch shows `#net-tip`, a popup that follows the pointer, in place of the browser's `title` tooltip: its first line names the element, then it lists only the items checked in **Labels ▾** for the current style (`busTip`, `branchTip`), with the decimal places of the Settings tab (#47; branch loading keeps one decimal, as `%` has no setting). DC lines, one-line switches, breakers and generator and load symbols use the same popup (generator and load values follow the Generation and Load items); area regions and names keep `title` tooltips. |
 | 66 | Multistep OPF window (2026-11-25, issue #157): a multistep OPF may solve a window of the combined series (`combined_series`, #60) instead of all of it: `Case.solve(..., window=[first, last])` and `window` of `POST /api/solve`, combined step numbers counted from 0, both included (`Case.series_window` checks them: whole numbers, `0 <= first <= last < steps`; default all steps). `_series_input` slices every per-step value to the window, so the generator and DC line envelopes (#60) and the `Pmin > Pmax` check cover only the window (errors name series step numbers); storage (#62) starts the window with `Es` and ends it with `Eend`. Step results keep their series labels (`at_step(first + t)`); `multistep` of the result adds `window` and `total` (the combined step count), and the Results step picker names the series steps solved. The Multistep tab has a **Multistep OPF window** row below the series selection row (`renderSeriesWindow` in `app.js`): **Start** and **Stop** date/time inputs when every combined label starts with a date and time (`stepTimes`, #60; `min`/`max` the first and last step, `step` the step length), else step number spinners; their defaults are the first and last step; a value outside the series becomes its first or last step, a start between steps the next step and a stop the previous one, and a start after the stop moves the stop (and the reverse), so the window never leaves the series or empties. **Full range** resets it. The window is page state (`S.seriesWindow`), reset when the combined step count or its first or last label changes; it is not saved with the case. The page sends `window` only when it is narrower than the series, and the Run OPF ▾ multistep items' tooltips and the tab's summary say which steps are solved. |
 | 67 | Agent access to multistep data, results and issues (2026-11-25, issue #162): Agent-tab sessions (`ppedit/claude.py`) read what the page shows, read-only, through `get_series` (series and combined-series summaries, paged step rows filtered by column name or prefix), `get_result` (`Editor.result`, whoever ran it: summary, result rows with optional extended columns, per-step summary, step rows and storage of a multistep solution, log tail, and for a multistep OPF any result column of chosen rows at every step: `column`, `rows`, `_trajectory`, so the optimization result over the horizon is read in one call instead of one step at a time) and `get_issues` (`Case.validate()` plus the last solve's `messages` with `detail`, as the Issues tab, #49/#53). `solve` takes `multistep` and `window` as `/api/solve` (#60, #66) and returns `_multistep_info` (no full label list). Step numbers in tools count from 0 within the solved window; the system prompt says the page counts from 1. The agent's `solve` still holds `editor.lock` (#63) but is refused while a page background solve runs, so it cannot replace that result or be replaced by it; `apply_result` takes `step` like `POST /api/apply`. Results are paged (`_RESULT_ROWS` = 200, `_SERIES_ROWS` = 24) and cut to `RESULT_LIMIT` like every tool result. |
+| 68 | PF/OPF solver package (2026-11-30): ppedit solves with `pypower8` (https://github.com/eudoxys/pypower8, a MATPOWER 8.1 port with the PYPOWER 5.1 API, installed from GitHub) instead of `pypower` from PyPI. pypower8 keeps the module names, case format, options and result dicts, solves faster, and solves AC OPF cases PYPOWER 5.1 fails on (`case30pwl`, `case9Q`, `case30Q`). It has no `pypower.api`, `toggle_dcline`, `add_userfcn` or `t/` test cases: ppedit imports the modules directly, ports the DC line pieces into `_dcline.py` (#12), and tests DC lines with `_test/data/case9_dcline.py`. `PF_SOLVERS`/`OPF_SOLVERS` are unchanged; pypower8's added MATPOWER 8.1 algorithms are not offered yet. `examples/import_pypower_cases.py` still copies the cases from PyPI `pypower`, installed separately. |
 
 ## Conventions inherited from the `eudoxys-package` skill
 
@@ -232,8 +233,8 @@ names, units and keywords; `converters/py2glm.py` for the
    DC line limits, and similar. Issues are reported, never auto-fixed.
 4. **Solve.** `Case.solve` refuses a case with validation errors, marks
    isolated buses NONE in a copy (#13), adds DC line callbacks (#12), runs
-   `pypower.runpf` or `runopf`, and returns result rows plus per-area sums
-   (#14). Solver failures inside pypower are reported as they come.
+   `pypower8.runpf` or `runopf`, and returns result rows plus per-area sums
+   (#14). Solver failures inside pypower8 are reported as they come.
 5. **Apply.** `apply_result` copies the solved voltages and dispatch back
    into the case as one undoable edit.
 6. **Save.** `Case.dumps(fmt)` writes the chosen format; GLM writes what
@@ -267,9 +268,8 @@ editor state JSON (see Contracts). There are no generated data tables.
 
 | need | status |
 |---|---|
-| PF/OPF solver | `pypower` ✔ |
-| DC line model | `pypower.toggle_dcline` fails with current numpy; new `_dcline.py` |
-| PYPOWER OPF with piecewise-linear costs or Q cost rows (`case30pwl`, `case9Q`, `case30Q`) | fails inside pypower with current numpy; reported, not fixed |
+| PF/OPF solver | `pypower8` ✔ (#68) |
+| DC line model | PYPOWER's `toggle_dcline` fails with current numpy and pypower8 has none; new `_dcline.py` |
 | GridLAB-D `pypower.dclinecost` class | none yet; ppedit writes a runtime class (#18) |
 | GridLAB-D areas object | none; areas dropped on GLM output (#16) |
 | GLM preprocessor expansion | none in ppedit; option to use an installed `gridlabd` (issue #33) |
@@ -279,11 +279,10 @@ editor state JSON (see Contracts). There are no generated data tables.
 
 ## Known issues to handle
 
-- PYPOWER's OPF fails on piecewise-linear and reactive-power cost rows
-  with current numpy (AC OPF only: the DC OPF solves them); `case9target`
-  PF does not converge in PYPOWER either. DC OPF (PIPS) on PYPOWER's
-  `t_case9_dcline` fails numerically inside pypower, with or without its
-  DC lines.
+- `case9target` PF does not converge in pypower8 (nor in PYPOWER). DC
+  OPF (PIPS) on PYPOWER's `t_case9_dcline` fails numerically inside
+  pypower8, with or without its DC lines. (PYPOWER 5.1's AC OPF failures on
+  piecewise-linear and reactive-power cost rows are gone with pypower8.)
 - GridLAB-D replaces DC line `loss1 = 0` with its default loss factor
   (0.05), so ppedit and GridLAB-D can solve the same GLM differently
   (issue #12).

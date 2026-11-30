@@ -1,6 +1,7 @@
 """Tests for `ppedit.case` (fast, no network)"""
 
 import math
+import sys
 import os
 
 import pytest
@@ -322,13 +323,13 @@ def test_solve_messages_not_converged():
 def test_solve_messages_failure(monkeypatch):
     """A solver exception is an error message; Python warnings are listed once each"""
     import warnings # pylint: disable=import-outside-toplevel
-    import pypower.api # pylint: disable=import-outside-toplevel
+    import pypower8.runpf # pylint: disable=import-outside-toplevel
     def broken(*_):
         for _ in range(3):
             warnings.warn("divide by zero",RuntimeWarning)
         warnings.warn("old API",DeprecationWarning)
         raise RuntimeError("solver blew up")
-    monkeypatch.setattr(pypower.api,"runpf",broken)
+    monkeypatch.setattr(sys.modules["pypower8.runpf"],"runpf",broken)
     res = Case.builtin("case9").solve("pf")
     assert not res["success"]
     assert res["messages"] == [

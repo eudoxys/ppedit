@@ -10,13 +10,15 @@ from ppedit.case import CaseError, OPF_SOLVERS, solvers
 
 pytest.importorskip("cvxopf")
 
+DATA = os.path.join(os.path.dirname(__file__),"data")
+
 CVXOPF = [k for k,v in OPF_SOLVERS.items() if v[3] == "cvxopf"]
 
 def _pypower_case(name):
-    import pypower # pylint: disable=import-outside-toplevel
-    path = os.path.join(os.path.dirname(pypower.__file__),f"{name}.py")
+    import pypower8 # pylint: disable=import-outside-toplevel
+    path = os.path.join(os.path.dirname(pypower8.__file__),f"{name}.py")
     if not os.path.exists(path):
-        pytest.skip(f"pypower case {name} is not installed")
+        pytest.skip(f"pypower8 case {name} is not installed")
     return Case.load(path)
 
 def test_offered():
@@ -84,7 +86,7 @@ def test_pwl_and_q_costs():
 
 def test_dcline_direction():
     """DC lines run in PYPOWER's direction: Pf leaves the from bus, Pt = (1 - loss1) Pf"""
-    case = _pypower_case(os.path.join("t","t_case9_dcline"))
+    case = Case.load(os.path.join(DATA,"case9_dcline.py"))
     res = case.solve("opf","CVXOPF-AC")
     assert res["success"]
     for row,d in zip(case.tables["dcline"],res["dcline"]):
@@ -185,7 +187,7 @@ def test_rate_a_warnings_grouped():
 
 def test_dcline_note_detail():
     """Notes on DC line data cvxopf does not model refer to the DC line rows"""
-    case = _pypower_case("t/t_case9_dcline")
+    case = Case.load(os.path.join(DATA,"case9_dcline.py"))
     res = case.solve("opf","CVXOPF-DC")
     loss0 = next(m for m in res["messages"] if "loss0" in m["message"])
     assert [(c["table"],c["row"]) for c in loss0["detail"]["constraints"]] == [("dcline",0)]

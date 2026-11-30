@@ -73,12 +73,14 @@ API key to start sessions; tests use a fake client).
 
 ## Known rough edges (don't "fix" silently; mention or ask)
 
-- PYPOWER's OPF fails (inside pypower) on piecewise-linear costs and on
-  reactive-power cost rows (`case30pwl`, `case9Q`, `case30Q`) with current
-  numpy; the editor reports the solver error (DC OPF solves them).
-  `case9target` PF does not converge in PYPOWER either. DC OPF (PIPS) on
-  `pypower/t/t_case9_dcline` fails numerically inside pypower, with or
-  without its DC lines.
+- The solver is pypower8 (`eudoxys/pypower8`, MATPOWER 8.1 port with the
+  PYPOWER API; decision #68), imported as `pypower8.runpf`, `runopf`,
+  `ppoption`, `printpf`, `totcost`, `idx_*` (it has no `pypower.api`,
+  `toggle_dcline`, `add_userfcn` or `t/` test cases). It solves the AC
+  OPF of `case30pwl`, `case9Q` and `case30Q`, which PYPOWER 5.1 failed on.
+  `case9target` PF still does not converge, and DC OPF (PIPS) on
+  `t_case9_dcline` (`_test/data/case9_dcline.py`) still fails numerically
+  inside the solver, with or without its DC lines.
 - OPF solvers (`OPF_SOLVERS` in `case.py`, Run OPF ▾): only those whose
   module is installed are offered; IPOPT, CPLEX, MOSEK and Gurobi paths
   in pypower are untested here (none installed in CI). The `CVXOPF-*`
@@ -120,10 +122,11 @@ API key to start sessions; tests use a fake client).
   `cvxopf warning: ...` with no detail. SOCP details come from
   `recover_socp_voltage`/`audit_socp_relaxation`. Issues tab:
   `issueDetail` in `app.js`, open message kept in `S.issueOpen`.
-- DC lines are solved by `ppedit/_dcline.py`, not `pypower.toggle_dcline`
+- DC lines are solved by `ppedit/_dcline.py`, not PYPOWER's `toggle_dcline`
   (which fails with current numpy and mishandles `dclinecost`,
-  out-of-service lines and Q cost rows); results are checked against the
-  expected values of `pypower/t/t_dcline.py`.
+  out-of-service lines and Q cost rows; pypower8 has none, so its loss
+  constraint and `add_userfcn` are ported into `_dcline.py`); results are
+  checked against the expected values of PYPOWER 5.1 `t/t_dcline.py`.
 - GLM `dcline`: `Sfrom` = `Pf + j Pt`, `Sto` = `Qf + j Qt` (GridLAB-D's
   positional mapping in `pypower.cpp` and `py2glm.py`, not the meaning in
   the `dcline.cpp` property descriptions). `dclinecost` has no module

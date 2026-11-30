@@ -7,17 +7,16 @@ import pytest
 from ppedit import Case, CaseError
 from ppedit.case import COLUMNS
 
-def _pypower_case(name):
-    import pypower # pylint: disable=import-outside-toplevel
-    path = os.path.join(os.path.dirname(pypower.__file__),"t",f"{name}.py")
-    if not os.path.exists(path):
-        pytest.skip(f"pypower test case {name} is not installed")
-    return Case.load(path)
+DATA = os.path.join(os.path.dirname(__file__),"data")
+
+def _dcline_case():
+    """PYPOWER `t_case9_dcline` (pypower8 ships no `t/` test cases; see data/README.md)"""
+    return Case.load(os.path.join(DATA,"case9_dcline.py"))
 
 @pytest.fixture(name="case")
 def fixture_case():
     """PYPOWER's 9-bus test case with 4 DC lines (one out of service) and DC line costs"""
-    return _pypower_case("t_case9_dcline")
+    return _dcline_case()
 
 def test_load(case):
     """dcline rows keep the 17 input columns; dclinecost rows read like gencost"""
@@ -86,7 +85,7 @@ def test_opf_matches_pypower(case):
     case.tables["dclinecost"] = []
     result = case.solve("opf")
     assert result["success"]
-    expected = [ # Pf, Pt, Qf, Qt, Vf, Vt from pypower/t/t_dcline.py
+    expected = [ # Pf, Pt, Qf, Qt, Vf, Vt from PYPOWER 5.1 t/t_dcline.py
         [10,     8.9,  -10,       10, 1.0674, 1.0935],
         [2.2776, 2.2776, 0,        0, 1.0818, 1.0665],
         [0,      0,      0,        0, 1.0000, 1.0000],
@@ -158,7 +157,7 @@ def test_add_to_builtin():
 def test_validate(case):
     """DC line errors and warnings"""
     def messages(edit):
-        c = _pypower_case("t_case9_dcline")
+        c = _dcline_case()
         edit(c)
         return [(i["table"],i["column"],i["message"]) for i in c.validate()]
     assert ("dcline","Pmin","Pmin exceeds Pmax") in messages(

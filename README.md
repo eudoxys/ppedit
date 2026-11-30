@@ -367,8 +367,8 @@ In the editor:
     whose first line is the key.
   - Undo/redo (Ctrl+Z, Ctrl+Shift+Z) covers every edit; Ctrl+S saves.
 
-DC lines follow the PYPOWER `dcline` format (`pypower.idx_dcline`) and are
-solved as in `pypower.toggle_dcline`: each line is a pair of generators at
+DC lines follow the PYPOWER `dcline` format (PYPOWER's `idx_dcline`) and are
+solved as in PYPOWER's `toggle_dcline`: each line is a pair of generators at
 its terminal buses, which become PV buses held at the line's `Vf` and `Vt`.
 Power flow keeps the line's `Pf` and applies its losses (`loss0 +
 loss1*Pf`); OPF dispatches `Pf` within `Pmin`..`Pmax` at the `dclinecost`
@@ -389,7 +389,7 @@ Results tab then shows each step's charge, discharge and stored energy.
 GLM files store it as `pp_storage` objects (a runtime class).
 
 Areas follow the PYPOWER `areas` format (`area`, `price_ref_bus`; see
-`pypower.caseformat`) and list the areas named by the bus `area` column.
+`pypower8.caseformat`) and list the areas named by the bus `area` column.
 Each area may also have a `name` (free text, e.g. a balancing authority
 code), shown in the diagram, tooltips and Results; the area number stays
 the key that matches the bus `area` column. Names are saved outside the
