@@ -121,7 +121,8 @@ open case was read, see `ppedit.Case.source`, or `null`), and `loads_off`
   - `POST /api/undo`, `POST /api/redo`
   - `POST /api/solve`: `{"kind": "pf"|"opf", "algorithm"?, "options"?,
     "multistep"?, "window"?}`;
-    `algorithm` is a PF algorithm (`NR`, the default, `FDXB`, `FDBX`, `GS`)
+    `algorithm` is a PF algorithm (`NR`, the default, `NR-SC`, ..., `ZG`; see
+    `ppedit.case.PF_SOLVERS`)
     or an OPF solver (`PIPS`, the default, `PIPS-SC`, `DC-PIPS`, ...; see
     `ppedit.case.OPF_SOLVERS`); `options` are the `CVXOPF-*` solve options
     (see `ppedit.Case.solve`); `multistep` true solves the case time

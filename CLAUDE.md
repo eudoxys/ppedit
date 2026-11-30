@@ -80,7 +80,10 @@ API key to start sessions; tests use a fake client).
   OPF of `case30pwl`, `case9Q` and `case30Q`, which PYPOWER 5.1 failed on.
   `case9target` PF still does not converge, and DC OPF (PIPS) on
   `t_case9_dcline` (`_test/data/case9_dcline.py`) still fails numerically
-  inside the solver, with or without its DC lines.
+  inside the solver, with or without its DC lines. `PF_SOLVERS` includes
+  pypower8's MATPOWER 8.1 algorithms (`NR-SC`..`NR-IH`, `ZG`, passed to
+  `ppoption` as `PF_ALG` names); `GS` and `ZG` do not converge on
+  case118/case300 within their default iteration limits.
 - OPF solvers (`OPF_SOLVERS` in `case.py`, Run OPF ▾): only those whose
   module is installed are offered; IPOPT, CPLEX, MOSEK and Gurobi paths
   in pypower are untested here (none installed in CI). The `CVXOPF-*`

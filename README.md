@@ -240,8 +240,11 @@ In the editor:
     follows it again. While a `CVXOPF-*`
     solve runs, the busy label (at the right end of the tab bar) shows its phase or IPOPT iteration and
     infeasibility, and a **Stop** button ends it (the case is unchanged).
-    Run PF lists the PYPOWER power flow algorithms
-    (Newton, fast-decoupled XB and BX, Gauss-Seidel). Run OPF lists the
+    Run PF lists the power flow algorithms of pypower8: Newton (power
+    balance, polar voltages), the MATPOWER 8.1 Newton variants (power or
+    current balance with cartesian or hybrid voltages, and current balance
+    with polar voltages), fast-decoupled XB and BX, Gauss-Seidel, and
+    implicit Z-bus Gauss. Run OPF lists the
     OPF solvers that are installed: AC OPF with PIPS (interior point or
     step-controlled) and IPOPT (needs `pyipopt`), and DC OPF with PIPS,
     IPOPT, CPLEX (`cplex`), MOSEK (`pymosek`) or Gurobi (`gurobipy`), and,

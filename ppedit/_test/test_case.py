@@ -201,6 +201,15 @@ def test_solve_pf_and_opf():
     opf = case.solve("opf")
     assert opf["success"] and opf["objective"] > 0
 
+@pytest.mark.parametrize("algorithm",["NR-SC","NR-SH","NR-IP","NR-IC","NR-IH","ZG"])
+def test_solve_pf_matpower8(algorithm):
+    """The MATPOWER 8.1 PF algorithms of pypower8 reach the NR solution of case14"""
+    case = Case.builtin("case14")
+    ref,res = case.solve("pf","NR"),case.solve("pf",algorithm)
+    assert res["success"] and res["solver"] == PF_SOLVERS[algorithm][0]
+    for a,b in zip(res["bus"],ref["bus"]):
+        assert (a["Vm"],a["Va"]) == pytest.approx((b["Vm"],b["Va"]),abs=1e-6)
+
 def test_solve_algorithms():
     """Every PF algorithm and installed OPF solver runs case9; DC OPF has no losses"""
     case = Case.builtin("case9")

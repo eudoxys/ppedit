@@ -393,11 +393,20 @@ INPUT_FORMATS = {**FORMATS,".raw":"raw"}
 
 PF_SOLVERS = {
     "NR":("Newton",1),
+    "NR-SC":("Newton: power balance, cartesian voltage","NR-SC"),
+    "NR-SH":("Newton: power balance, hybrid voltage","NR-SH"),
+    "NR-IP":("Newton: current balance, polar voltage","NR-IP"),
+    "NR-IC":("Newton: current balance, cartesian voltage","NR-IC"),
+    "NR-IH":("Newton: current balance, hybrid voltage","NR-IH"),
     "FDXB":("Fast-decoupled XB",2),
     "FDBX":("Fast-decoupled BX",3),
     "GS":("Gauss-Seidel",4),
+    "ZG":("Implicit Z-bus Gauss","ZG"),
 }
-"""Power flow algorithms: `algorithm: (label, PYPOWER PF_ALG)`"""
+"""Power flow algorithms: `algorithm: (label, pypower8 PF_ALG)`. `NR` is
+Newton's method with power balance and polar voltages (MATPOWER 8.1
+`NR-SP`); the other `NR-*` formulations and `ZG` are MATPOWER 8.1
+algorithms that PYPOWER 5.1 lacks (decision #68)."""
 
 OPF_SOLVERS = {
     "PIPS":("AC: PIPS interior point",False,560,None),
@@ -2311,7 +2320,8 @@ def {name}():
           - `kind`: `pf` or `opf` (OPF needs `gencost`)
 
           - `algorithm`: for `pf`, a key of `PF_SOLVERS` (`NR`, the
-            default, `FDXB`, `FDBX`, or `GS`); for `opf`, a key of
+            default, `NR-SC`, `NR-SH`, `NR-IP`, `NR-IC`, `NR-IH`, `FDXB`,
+            `FDBX`, `GS`, or `ZG`); for `opf`, a key of
             `OPF_SOLVERS` (`PIPS`, the default, `PIPS-SC`, `IPOPT`, or a
             DC OPF solver `DC-PIPS`, `DC-PIPS-SC`, `DC-IPOPT`, `DC-CPLEX`,
             `DC-MOSEK`, `DC-GUROBI`; or a cvxopf formulation `CVXOPF-AC`,
@@ -2770,7 +2780,7 @@ def solvers() -> dict:
     -------
 
         >>> [x["algorithm"] for x in solvers()["pf"]]
-        ['NR', 'FDXB', 'FDBX', 'GS']
+        ['NR', 'NR-SC', 'NR-SH', 'NR-IP', 'NR-IC', 'NR-IH', 'FDXB', 'FDBX', 'GS', 'ZG']
         >>> solvers()["opf"][0]
         {'algorithm': 'PIPS', 'label': 'AC: PIPS interior point', 'dc': False}
     """
